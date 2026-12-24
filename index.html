@@ -153,6 +153,7 @@ button.node{cursor:pointer}
 .n-fx.on{background:var(--ink);color:var(--bg)}
 button.node:hover,.node.hot,button.node:focus-visible{background:var(--ink);color:var(--bg);transform:translateX(3px);outline:none}
 .node.dim{opacity:.22}
+.atab tr.ahid td{opacity:.5}.atab tr.ahid td.aact{opacity:1}.abadge{display:inline-block;margin-left:8px;padding:2px 6px;border:1px solid currentColor;font:500 10px/1.2 "IBM Plex Mono",monospace;letter-spacing:.06em;text-transform:uppercase;vertical-align:middle}
 .n-grp{font-weight:600;border-width:1.5px}.n-grp.on{background:var(--ink);color:var(--bg)}.n-grp .tg:first-of-type{opacity:1;width:9px;text-align:center}
 .w.grow{animation:wgrow .5s backwards;animation-delay:var(--d)}@keyframes wgrow{from{opacity:0}}
 .lnode{position:absolute;transition:transform .3s}
@@ -369,7 +370,7 @@ We collaborate with artists, creative teams, and production partners to turn amb
   <div class="two"><label class="mono">Year<input id="pYear" inputmode="numeric" autocomplete="off"></label><label class="mono">Location<input id="pLoc" autocomplete="off" placeholder="Atlanta, GA"></label></div>
   <label class="mono">Description (the event and what we did on it)<textarea id="pDesc" placeholder="What the show was, the scale, and how PXLBOX was involved"></textarea></label>
   <label class="mono">What we did (one per line)<textarea id="pRoles" placeholder="Screens Programming&#10;Notch&#10;Content Design"></textarea></label>
-  <div class="two"><label class="mono">Order on the site (lower shows first)<input id="pOrder" type="number" inputmode="numeric"></label><label class="check mono" hidden><input type="checkbox" id="pFeat" checked> Show in featured photos</label></div>
+  <div class="two"><label class="mono">Order on the site (lower shows first)<input id="pOrder" type="number" inputmode="numeric"></label><label class="check mono" hidden><input type="checkbox" id="pFeat" checked> Show in featured photos</label><label class="check mono"><input type="checkbox" id="pHide"> Hide this project from the site</label></div>
   <label class="mono">Add photos or videos (JPEG, PNG, WebP, MP4, WebM; 32 MB max each)<input type="file" id="pFiles" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" multiple></label>
   <div class="mono fhint" style="font-size:11px;color:#888;margin:-4px 0 4px">Files: click a name to rename it (this is what each pop-up shows)</div><div class="flist mono" id="pList"></div>
   <div class="status" id="pStatus"></div>
@@ -451,7 +452,7 @@ if(!reduce)setInterval(()=>{for(const st of pxSets){if(!st.px[0]?.isConnected)co
   for(let i=0;i<k;i++){const p=st.px[Math.random()*st.px.length|0];p.setAttribute('opacity',p.getAttribute('opacity')==='1'?.06:1)}}},130);
 
 /* ---------- data state ---------- */
-let db=null,assets=null,canEdit=false,projects=[],gear=[],site={},role='all',cat='all',quote=store.get('pxlbox-quote',{});
+let db=null,assets=null,canEdit=false,projects=[],allProjects=[],gear=[],site={},role='all',cat='all',quote=store.get('pxlbox-quote',{});
 
 /* ---------- mosaic ---------- */
 function renderMosaic(){
@@ -528,8 +529,8 @@ function renderGraph(){
   /* root box pinned top-centre; project nodes scattered below (positions kept per visit, best-candidate spread, no overlaps) */
   const hero=$('#top'),hcs=hero&&getComputedStyle(hero),px=k=>hcs?parseFloat(hcs[k])||0:0;
   const aw=hero?hero.clientWidth-px('paddingLeft')-px('paddingRight'):900,ah=hero?hero.clientHeight-px('paddingTop')-px('paddingBottom'):600;
-  const W=Math.max(270,aw),cx=W/2,cy=TOP+LS/2,M=22,GY=TOP+LS+56,Y0=GY+NH+56;
-  let H=Math.max(ah,Y0+Math.ceil(projects.length/Math.max(1,Math.floor(W/(250+2*M))))*(NH+2*M)+NH);
+  const W=Math.max(270,aw),cx=W/2,M=22,GY=TOP+LS+56,Y0r=GY+NH+56;
+  let H=Math.max(ah,Y0r+Math.ceil(projects.length/Math.max(1,Math.floor(W/(250+2*M))))*(NH+2*M)+NH);
   const has=p=>role==='all'||(p.roles||[]).includes(role);
   /* node width follows its name: num + name + file count, measured with the node fonts */
   const mc=renderGraph.mc||(renderGraph.mc=document.createElement('canvas').getContext('2d'));
@@ -552,11 +553,21 @@ function renderGraph(){
     x=cx+RGAP/2;for(let i=nl;i<row.length;i++){add(row[i][0],x,GY,row[i][1],NH);x+=row[i][1]+RGAP}}
   if(grp)GE.push({a:'logo',b:'grp',at:'data-g="1"',c:''});
   for(const [k] of INF)GE.push({a:'logo',b:'i:'+k,at:`data-iw="${k}"`,c:''});
-  if(!show)H=Math.max(ah,GY+NH+40);
-  const Y1=H-NH-8,boxes=[{l:cx-LS/2-M,t:TOP-M,r:cx+LS/2+M,b:TOP+LS+M}],ctr=[];for(const [k] of row){const g=GN[k];boxes.push({l:g.x-M,t:g.y-M,r:g.x+g.w+M,b:g.y+g.h+M});ctr.push({x:g.x+g.w/2,y:g.y+g.h/2})}
+  const mob=innerWidth<700;let Y0=Y0r,cy=TOP+LS/2;
+  if(!mob){/* desktop: root in the middle of the view; About Us to its left, Contact to its right, Selected Works under it; projects scatter all around */
+    const put=(k,x,y)=>{if(GN[k]&&!gpos.get(k)){GN[k].x=x;GN[k].y=y}};
+    /* default arrangement: root up top, About Us and Contact lower on either side, Selected Works below the root; the group sits about centred in the view */
+    const DX=185,DY=162,DS=295,k=Math.max(.55,Math.min(1,(ah-80)/(LS/2+DS+NH/2+LS/2)));
+    const gh=(LS/2+DS*k+NH/2)+LS/2,cyR=Math.max(TOP+LS/2+12,Math.round(ah*.49-gh/2+LS/2));cy=cyR;
+    put('logo',cx-LS/2,cyR-LS/2);
+    const ia=GN['i:about'],ic=GN['i:contact'],dx=Math.min(DX,(W/2-40)*.9);
+    if(ia)put('i:about',cx-dx-ia.w/2,cyR+DY*k-NH/2);if(ic)put('i:contact',cx+dx-ic.w/2,cyR+DY*k-NH/2);
+    if(grp)put('grp',cx-GW/2,cyR+DS*k-NH/2);
+    Y0=TOP;H=Math.max(ah,cyR+DS*k+NH/2+40)}
+  else if(!show)H=Math.max(ah,GY+NH+40);
+  const lgB=GN.logo,Y1=H-NH-8,boxes=[{l:lgB.x-M,t:lgB.y-M,r:lgB.x+LS+M,b:lgB.y+LS+M}],ctr=[{x:lgB.x+LS/2,y:lgB.y+LS/2}];for(const [k] of row){const g=GN[k];boxes.push({l:g.x-M,t:g.y-M,r:g.x+g.w+M,b:g.y+g.h+M});ctr.push({x:g.x+g.w/2,y:g.y+g.h/2})}
   let PW=0;const free=(x,y)=>x>=0&&x+PW<=W&&y>=Y0&&y+NH<=H&&boxes.every(o=>x+PW<=o.l||x>=o.r||y+NH<=o.t||y>=o.b);
   const toXY=f=>({x:f.fx*(W-PW),y:Y0+f.fy*Math.max(0,Y1-Y0)});
-  const mob=innerWidth<700;
   if(mob){/* phones: one centred column under the root and the group node; project wires alternate into the left and right sides of the group */
     const GYm=18,RG=34;let y=TOP+12;GN.logo.y=y;GN.logo.x=cx-LS/2;y+=LS+RG;
     const col=[...INF.map(([k])=>'i:'+k),...(grp?['grp']:[])];
@@ -574,7 +585,7 @@ function renderGraph(){
       if(!best){const yb=Math.max(Y0,...boxes.map(o=>o.b));best={fx:Math.random(),fy:1};pt={x:best.fx*(W-PW),y:yb};H=Math.max(H,yb+NH+M)}
       else{pt=toXY(best);scat.set(p.id,best)}}
     boxes.push({l:pt.x-M,t:pt.y-M,r:pt.x+PW+M,b:pt.y+NH+M});ctr.push({x:pt.x+PW/2,y:pt.y+NH/2});
-    add('p:'+p.id,pt.x,pt.y,PW,NH);GE.push({a:'grp',b:'p:'+p.id,at:`data-w="${esc(p.id)}"`,c:has(p)?'':'dim',side:'v'})}}
+    add('p:'+p.id,pt.x,pt.y,PW,NH);GE.push({a:'grp',b:'p:'+p.id,at:`data-w="${esc(p.id)}"`,c:has(p)?'':'dim'})}}
   PW=250;if(!projects.length){add('ph',cx-PW/2,Y0,PW,NH);GE.push({a:'logo',b:'ph',at:'',c:''})}
   const can=$('#gcan'),svg=$('#wires');
   can.style.width=W+'px';can.style.height=H+'px';svg.setAttribute('width',W);svg.setAttribute('height',H);svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
@@ -826,7 +837,7 @@ function openProj(p){editP=p||null;$('#fProj').reset();$('#pStatus').textContent
   $('#pHead').textContent=p?'Edit project':'Add project';
   draftMedia=p?[...(p.media||[])].map(m=>({...m})):[];
   $('#pClient').value=p?.client||'';$('#pTitle').value=p?.title||'';$('#pYear').value=p?.year||String(new Date().getFullYear());$('#pLoc').value=p?.location||'';$('#pDesc').value=p?.desc||'';
-  $('#pRoles').value=(p?.roles||[]).join('\n');$('#pOrder').value=p?.order??(projects.length?Math.max(...projects.map(x=>x.order||0))+1:1);$('#pFeat').checked=p?p.featured!==false:true;
+  $('#pRoles').value=(p?.roles||[]).join('\n');$('#pOrder').value=p?.order??(allProjects.length?Math.max(...allProjects.map(x=>x.order||0))+1:1);$('#pFeat').checked=p?p.featured!==false:true;$('#pHide').checked=!!p?.hidden;
   renderPList();$('#dProj').showModal()}
 $('#addProj').onclick=()=>openProj();
 $('#fProj').addEventListener('submit',async e=>{e.preventDefault();if(!db)return;
@@ -838,7 +849,7 @@ $('#fProj').addEventListener('submit',async e=>{e.preventDefault();if(!db)return
       const a=await assets.upload(f);const kind=(a.contentType||f.type).startsWith('video')?'video':'photo';const ar=await fileAR(f,kind);const ex={};const tf=await makeThumb(f,kind);if(tf){try{const t=await assets.upload(tf);ex[kind==='video'?'poster':'thumb']=t.id}catch{}}draftMedia.push({assetId:a.id,kind,name:f.name.replace(/\.mp4$/i,'.mov'),...(ar?{ar}:{}),...ex})}
     $('#pStatus').textContent='Saving';
     const rec={client:$('#pClient').value.trim(),title:$('#pTitle').value.trim(),year:$('#pYear').value.trim(),location:$('#pLoc').value.trim(),desc:$('#pDesc').value.trim(),
-      roles:$('#pRoles').value.split('\n').map(s=>s.trim()).filter(Boolean),order:+$('#pOrder').value||0,featured:$('#pFeat').checked,media:draftMedia.map(m=>({...m,name:(m.name||'').trim()||'untitled'})),createdAt:editP?.createdAt||Date.now(),...(editP?.popScale?{popScale:editP.popScale}:{})};
+      roles:$('#pRoles').value.split('\n').map(s=>s.trim()).filter(Boolean),order:+$('#pOrder').value||0,featured:$('#pFeat').checked,...($('#pHide').checked?{hidden:true}:{}),media:draftMedia.map(m=>({...m,name:(m.name||'').trim()||'untitled'})),createdAt:editP?.createdAt||Date.now(),...(editP?.popScale?{popScale:editP.popScale}:{})};
     if(editP)await db.doc('projects/'+editP.id).set(rec);else await db.collection('projects').add(rec);
     const kept=new Set(draftMedia.flatMap(mediaIds));for(const id of before)if(!kept.has(id))assets.delete(id).catch(()=>{});
     $('#dProj').close();toast('Project saved');
@@ -928,20 +939,23 @@ const setAdmin=on=>{$('#admin').hidden=!on;$('#manage').textContent=on?'Done':'M
 $('#manage').onclick=()=>setAdmin($('#admin').hidden);$('#admClose').onclick=()=>setAdmin(false);
 $('#admAdd').onclick=()=>openProj();$('#admSite').onclick=()=>openSite();
 function renderAdmin(){if(!$('#admin')||$('#admin').hidden)return;
-  $('#admN').textContent='('+projects.length+')';const tb=$('#admRows');tb.textContent='';
-  if(!projects.length){const tr=document.createElement('tr');tr.innerHTML='<td colspan="7" class="adim">No projects yet.</td>';tb.append(tr)}
-  for(const p of projects){const tr=document.createElement('tr');tr.dataset.p=p.id;const v=(p.media||[]).filter(m=>m.kind==='video').length,ph=(p.media||[]).length-v;
+  const nh=allProjects.length-projects.length;$('#admN').textContent='('+allProjects.length+(nh?', '+nh+' hidden':'')+')';const tb=$('#admRows');tb.textContent='';
+  if(!allProjects.length){const tr=document.createElement('tr');tr.innerHTML='<td colspan="7" class="adim">No projects yet.</td>';tb.append(tr)}
+  for(const p of allProjects){const tr=document.createElement('tr');tr.dataset.p=p.id;if(p.hidden)tr.className='ahid';const v=(p.media||[]).filter(m=>m.kind==='video').length,ph=(p.media||[]).length-v;
     const td=(t,c)=>{const e=document.createElement('td');e.textContent=t;if(c)e.className=c;tr.append(e);return e};
-    td(pad(p.num),'adim');const nm=td(p.title||p.client||'Untitled');if(p.title&&p.client){const sp=document.createElement('div');sp.className='adim';sp.style.fontSize='12px';sp.textContent=p.client;nm.append(sp)}
+    td(p.hidden?'—':pad(p.num),'adim');const nm=td(p.title||p.client||'Untitled');if(p.hidden){const b=document.createElement('span');b.className='abadge';b.textContent='Hidden';nm.append(b)}if(p.title&&p.client){const sp=document.createElement('div');sp.className='adim';sp.style.fontSize='12px';sp.textContent=p.client;nm.append(sp)}
     td(p.year||'—');td(p.location||'—',p.location?'':'adim');td((v?v+' video'+(v>1?'s':''):'')+(v&&ph?', ':'')+(ph?ph+' photo'+(ph>1?'s':''):'')||'None',(v||ph)?'':'adim');
     const dd=td(p.desc?'✓ Added':'—','');if(p.desc)dd.title=p.desc;
     const a=td('','aact');const e1=document.createElement('button');e1.type='button';e1.className='abtn';e1.dataset.edit='';e1.textContent='Edit';
-    const e2=document.createElement('button');e2.type='button';e2.className='abtn del';e2.dataset.del='';e2.textContent='Delete';a.append(e1,e2);tb.append(tr)}
+    const eh=document.createElement('button');eh.type='button';eh.className='abtn';eh.dataset.hide='';eh.textContent=p.hidden?'Show':'Hide';eh.title=p.hidden?'Show this project on the site':'Hide this project from the site';
+    const e2=document.createElement('button');e2.type='button';e2.className='abtn del';e2.dataset.del='';e2.textContent='Delete';a.append(e1,eh,e2);tb.append(tr)}
   const L=$('#admSiteL');L.textContent='';const ab=DEF_ABOUT();
   for(const [k,v] of [['About',ab?(ab.length>140?ab.slice(0,140)+'…':ab):''],['Email',site.email],['Phone',site.phone],['Location',site.location||'Atlanta, Georgia'],['Instagram',site.instagram],['TikTok',site.tiktok],['Vimeo',site.vimeo],['YouTube',site.youtube],['LinkedIn',site.linkedin],['Photo',site.photoId?'Uploaded':'']]){
     const dt=document.createElement('dt');dt.textContent=k;const dd=document.createElement('dd');dd.textContent=v||'Not set';if(!v)dd.className='adim';L.append(dt,dd)}}
-$('#admRows').addEventListener('click',async e=>{const tr=e.target.closest('tr[data-p]');if(!tr)return;const p=projects.find(x=>x.id===tr.dataset.p);if(!p)return;
+$('#admRows').addEventListener('click',async e=>{const tr=e.target.closest('tr[data-p]');if(!tr)return;const p=allProjects.find(x=>x.id===tr.dataset.p);if(!p)return;
   if(e.target.closest('[data-edit]')){openProj(p);return}
+  const hb=e.target.closest('[data-hide]');if(hb){hb.disabled=true;const {id,num,...rec}=p;if(p.hidden)delete rec.hidden;else rec.hidden=true;
+    try{await db.doc('projects/'+p.id).set(rec);toast(p.hidden?'Project shown on the site':'Project hidden from the site')}catch(err){toast('Could not save');hb.disabled=false}return}
   const d=e.target.closest('[data-del]');if(!d)return;
   if(d.dataset.sure!=='1'){d.dataset.sure='1';d.textContent='Confirm delete';setTimeout(()=>{d.dataset.sure='';d.textContent='Delete'},3000);return}
   try{await db.doc('projects/'+p.id).delete();for(const m of p.media||[])assets?.delete(m.assetId).catch(()=>{});toast('Project deleted')}catch(err){toast('Could not delete')}});
@@ -960,7 +974,9 @@ saveQuote();renderSite();renderIndex();renderGear();
   if(!db){emptyCopy(false);return}
   let okP=false,okG=false;const timer=setTimeout(()=>{if(!okP||!okG)emptyCopy(false)},10000);
   db.collection('projects').onSnapshot(s=>{
-    projects=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.order||0)-(b.order||0)||(a.createdAt||0)-(b.createdAt||0)).map((p,i)=>({...p,num:i+1}));
+    /* allProjects feeds Manage; projects (what the site shows) leaves out the hidden ones */
+    allProjects=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.order||0)-(b.order||0)||(a.createdAt||0)-(b.createdAt||0));
+    {let k=0;for(const p of allProjects)p.num=p.hidden?0:++k}projects=allProjects.filter(p=>!p.hidden);
     if(!s.metadata.fromCache)okP=true;renderFilters();renderIndex();renderMosaic();renderAdmin();if(okP)emptyCopy(true);if(okP&&okG)clearTimeout(timer)},()=>{okP=true;emptyCopy(false)});
   db.collection('gear').onSnapshot(s=>{
     gear=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(a.category).localeCompare(b.category)||String(a.name).localeCompare(b.name)).map((g,i)=>({...g,idx:i+1}));
