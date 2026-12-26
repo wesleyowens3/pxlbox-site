@@ -82,6 +82,11 @@ body:not(.editing) .top .clock{grid-column:-2}
 .pop img,.pop video{display:block;width:100%;height:auto;object-fit:contain;background:#000}
 .pbar{height:30px;box-sizing:border-box}
 @keyframes popin{from{opacity:0;transform:scale(.85)}}
+.gsz{position:relative;flex:none;margin:auto;overflow:hidden}.gsz>.gcan{margin:0;transform-origin:0 0}
+body.gmap .graph{touch-action:pan-x pan-y;overscroll-behavior:contain;max-height:none;height:100%}
+body.gmap .hero{min-height:0;padding-left:0;padding-right:0;padding-bottom:0}.gzoom{position:fixed;z-index:30;right:max(3vw,16px);bottom:calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column;border:1px solid var(--ink);background:var(--bg);box-shadow:4px 4px 0 color-mix(in srgb,var(--ink) 22%,transparent)}
+.gzoom[hidden]{display:none}.gzoom button{width:44px;height:40px;border:0;background:none;color:var(--ink);font:500 18px "IBM Plex Mono",monospace;cursor:pointer}.gzoom button+button{border-top:1px solid var(--ink)}.gzoom button[data-z=fit]{font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+.ghint{position:fixed;z-index:30;left:50%;bottom:calc(30px + env(safe-area-inset-bottom));transform:translateX(-50%);padding:7px 12px;background:var(--ink);color:var(--bg);font-size:11px;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;pointer-events:none;transition:opacity .5s}.ghint[hidden]{display:none}.ghint.off{opacity:0}
 .pop.loadpop{width:min(280px,calc(100vw - 24px));cursor:progress;pointer-events:none}.loadpop .lbody{padding:14px 16px 16px;font:400 12px "IBM Plex Mono",monospace;letter-spacing:.04em}
 .loadpop .lttl{font:600 15px/1.25 Inter,system-ui,sans-serif;letter-spacing:0;margin-bottom:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .loadpop .lrow{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;text-transform:uppercase;opacity:.75}.loadpop .lpct{font-size:26px;opacity:1;letter-spacing:.02em}
@@ -304,7 +309,8 @@ dialog.adlg .status{color:#666;font-size:13px}
 
 <section class="hero" id="top" aria-label="PXLBOX selected works" style="position:relative">
     <div class="gwrap" id="gwrap">
-    <div class="graph" id="graph"><div class="gcan" id="gcan"><svg id="wires" aria-hidden="true"></svg><div id="gnodes"></div></div></div>
+    <div class="graph" id="graph"><div class="gsz" id="gsz"><div class="gcan" id="gcan"><svg id="wires" aria-hidden="true"></svg><div id="gnodes"></div></div></div></div>
+    <div class="gzoom" id="gzoom" hidden><button type="button" data-z="in" aria-label="Zoom in">+</button><button type="button" data-z="out" aria-label="Zoom out">&minus;</button><button type="button" data-z="fit" aria-label="Show the whole graph">Fit</button></div><div class="ghint mono" id="ghint" hidden>Drag to explore &middot; pinch to zoom</div>
   </div>
 </section>
 
@@ -558,13 +564,35 @@ function route(a,b,side){
     return `M${x1} ${acy}C${x1+k} ${acy} ${x2-k} ${bcy} ${x2} ${bcy}`}
   const dn=bcy>acy,y1=dn?a.y+a.h+4:a.y-4,y2=dn?b.y-4:b.y+b.h+4,k=Math.max(24,Math.abs(y2-y1)/2)*(dn?1:-1);
   return `M${acx} ${y1}C${acx} ${y1+k} ${bcx} ${y2-k} ${bcx} ${y2}`}
+/* phones: the desktop graph as a map; one finger drags it, two fingers pinch, + / − / Fit buttons as a backup */
+const MAPW=980,MAPH=720,gMap={z:1,W:0,H:0,cx:0,cy:0,set:false};
+const mapOn=()=>document.body.classList.contains('gmap');
+const mapFit=()=>{const g=$('#graph');return Math.min(1,(g.clientWidth-16)/gMap.W,(g.clientHeight-16)/gMap.H)};
+function mapApply(){const sz=$('#gsz'),c=$('#gcan'),on=mapOn();$('#gzoom').hidden=!on;
+  if(!on){gMap.z=1;sz.style.width=gMap.W+'px';sz.style.height=gMap.H+'px';c.style.transform='';return}
+  const z=gMap.z=Math.max(mapFit(),Math.min(1.6,gMap.z));sz.style.width=Math.round(gMap.W*z)+'px';sz.style.height=Math.round(gMap.H*z)+'px';c.style.transform=`scale(${z})`}
+/* zoom to z keeping the graph point under (px,py) (relative to the frame) still */
+function mapZoom(z,px,py){const g=$('#graph');if(px==null){px=g.clientWidth/2;py=g.clientHeight/2}
+  const sz=$('#gsz'),ox=sz.offsetLeft,oy=sz.offsetTop,z0=gMap.z,gx=(g.scrollLeft+px-ox)/z0,gy=(g.scrollTop+py-oy)/z0;gMap.z=z;mapApply();
+  g.scrollLeft=gx*gMap.z+sz.offsetLeft-px;g.scrollTop=gy*gMap.z+sz.offsetTop-py}
+function mapCentre(x,y){const g=$('#graph'),sz=$('#gsz');g.scrollLeft=x*gMap.z+sz.offsetLeft-g.clientWidth/2;g.scrollTop=y*gMap.z+sz.offsetTop-g.clientHeight/2}
+function mapInit(){const g=$('#graph');/* start zoomed so the root, About Us, Contact and Selected Works fill the width */
+  gMap.z=Math.max(mapFit(),Math.min(1,(g.clientWidth-20)/560));mapApply();requestAnimationFrame(()=>mapCentre(gMap.cx,gMap.cy+40));
+  const h=$('#ghint');if(!sessionStorage.getItem('pxlHint')){sessionStorage.setItem('pxlHint',1);h.hidden=false;setTimeout(()=>h.classList.add('off'),3200);setTimeout(()=>h.hidden=true,3800)}}
+$('#gzoom').addEventListener('click',e=>{const b=e.target.closest('[data-z]');if(!b)return;e.stopPropagation();const k=b.dataset.z;
+  if(k==='fit'){gMap.z=mapFit();mapApply();mapCentre(gMap.W/2,gMap.H/2)}else mapZoom(Math.max(mapFit(),Math.min(1.6,gMap.z*(k==='in'?1.35:1/1.35))))});
+{let pin=null;const g=$('#graph'),dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+  g.addEventListener('touchstart',e=>{if(!mapOn()||e.touches.length!==2)return;const r=g.getBoundingClientRect();pin={d:dist(e.touches),z:gMap.z,r}},{passive:true});
+  g.addEventListener('touchmove',e=>{if(!pin||e.touches.length!==2)return;e.preventDefault();const t=e.touches,px=(t[0].clientX+t[1].clientX)/2-pin.r.left,py=(t[0].clientY+t[1].clientY)/2-pin.r.top;
+    mapZoom(Math.max(mapFit(),Math.min(1.6,pin.z*dist(t)/pin.d)),px,py)},{passive:false});
+  const end=e=>{if(e.touches.length<2)pin=null};g.addEventListener('touchend',end);g.addEventListener('touchcancel',end)}
 document.fonts?.ready.then(()=>{if(!dragS&&projects.length)renderGraph()});let rszT;addEventListener('resize',()=>{clearTimeout(rszT);rszT=setTimeout(()=>{if(!dragS)renderGraph()},150)});
 function renderGraph(){
   const NH=30,G=46,LS=124,RW=170,RG=16,TOP=6,half=140,perRow=4;
   const roles=[];/* role nodes removed from the graph; roles still drive the Work filters */
   /* root box pinned top-centre; project nodes scattered below (positions kept per visit, best-candidate spread, no overlaps) */
   const hero=$('#top'),hcs=hero&&getComputedStyle(hero),px=k=>hcs?parseFloat(hcs[k])||0:0;
-  const aw=hero?hero.clientWidth-px('paddingLeft')-px('paddingRight'):900,ah=hero?hero.clientHeight-px('paddingTop')-px('paddingBottom'):600;
+  const MAP=innerWidth<700;document.body.classList.toggle('gmap',MAP);const aw=MAP?MAPW:hero?hero.clientWidth-px('paddingLeft')-px('paddingRight'):900,ah=MAP?MAPH:hero?hero.clientHeight-px('paddingTop')-px('paddingBottom'):600;
   const W=Math.max(270,aw),cx=W/2,M=22,GY=TOP+LS+56,Y0r=GY+NH+56;
   let H=Math.max(ah,Y0r+Math.ceil(projects.length/Math.max(1,Math.floor(W/(250+2*M))))*(NH+2*M)+NH);
   const has=p=>role==='all'||(p.roles||[]).includes(role);
@@ -589,7 +617,7 @@ function renderGraph(){
     x=cx+RGAP/2;for(let i=nl;i<row.length;i++){add(row[i][0],x,GY,row[i][1],NH);x+=row[i][1]+RGAP}}
   if(grp)GE.push({a:'logo',b:'grp',at:'data-g="1"',c:''});
   for(const [k] of INF)GE.push({a:'logo',b:'i:'+k,at:`data-iw="${k}"`,c:''});
-  const mob=innerWidth<700;let Y0=Y0r,cy=TOP+LS/2;
+  const mob=false;let Y0=Y0r,cy=TOP+LS/2;
   if(!mob){/* desktop: root in the middle of the view; About Us to its left, Contact to its right, Selected Works under it; projects scatter all around */
     const put=(k,x,y)=>{if(GN[k]&&!gpos.get(k)){GN[k].x=x;GN[k].y=y}};
     /* default arrangement: root up top, About Us and Contact lower on either side, Selected Works below the root; the group sits about centred in the view */
@@ -604,14 +632,20 @@ function renderGraph(){
   const lgB=GN.logo,Y1=H-NH-8,boxes=[{l:lgB.x-M,t:lgB.y-M,r:lgB.x+LS+M,b:lgB.y+LS+M}],ctr=[{x:lgB.x+LS/2,y:lgB.y+LS/2}];for(const [k] of row){const g=GN[k];boxes.push({l:g.x-M,t:g.y-M,r:g.x+g.w+M,b:g.y+g.h+M});ctr.push({x:g.x+g.w/2,y:g.y+g.h/2})}
   let PW=0;const free=(x,y)=>x>=0&&x+PW<=W&&y>=Y0&&y+NH<=H&&boxes.every(o=>x+PW<=o.l||x>=o.r||y+NH<=o.t||y>=o.b);
   const toXY=f=>({x:f.fx*(W-PW),y:Y0+f.fy*Math.max(0,Y1-Y0)});
-  if(mob){/* phones: one centred column under the root and the group node; project wires alternate into the left and right sides of the group */
-    const GYm=18,RG=34;let y=TOP+12;GN.logo.y=y;GN.logo.x=cx-LS/2;y+=LS+RG;
-    const col=[...INF.map(([k])=>'i:'+k),...(grp?['grp']:[])];
-    col.forEach((k,i)=>{const n=GN[k];n.x=cx-n.w/2;n.y=y;y+=NH+(k==='grp'||col[i+1]==='grp'?RG:GYm)});
-    {const sd=['', 'r','l','r'];GE.forEach(e=>{if(e.a==='logo'){const i=col.indexOf(e.b);if(i>0)e.side=sd[i]||(i%2?'r':'l')}})}
-    if(show)projects.forEach((p,i)=>{PW=nodeW(p);add('p:'+p.id,cx-PW/2,y,PW,NH);y+=NH+GYm;
-      GE.push({a:'grp',b:'p:'+p.id,at:`data-w="${esc(p.id)}"`,c:has(p)?'':'dim',side:i%2?'r':'l'})});
-    H=Math.max(show?0:ah,y+24)}
+  if(mob){/* phones: portrait take on the desktop graph. Root up top, About Us and Contact lower on either side, Selected Works under the root;
+       closed, the group sits about centred in the view; open, it moves to the top and the projects scatter below it on curved wires */
+    const put=(k,x,y)=>{if(GN[k]&&!gpos.get(k)){GN[k].x=x;GN[k].y=y}};
+    const ia=GN['i:about'],ic=GN['i:contact'],DY=112,DS=196,gh=LS/2+DS+NH/2+LS/2;
+    const cyR=show?TOP+14+LS/2:Math.max(TOP+14+LS/2,Math.round(ah*.47-gh/2+LS/2));cy=cyR;
+    put('logo',cx-LS/2,cyR-LS/2);
+    const side=n=>Math.min(Math.round(W*.33),W/2-n.w/2-6);
+    if(ia)put('i:about',cx-side(ia)-ia.w/2,cyR+DY-NH/2);if(ic)put('i:contact',cx+side(ic)-ic.w/2,cyR+DY-NH/2);
+    if(grp)put('grp',cx-GW/2,cyR+DS-NH/2);
+    /* projects zigzag against the left and right edges; each wire runs down that side's margin into the side of its node */
+    let y=cyR+DS+NH/2+40;const GUT=24;
+    if(show)projects.forEach((p,i)=>{PW=Math.min(nodeW(p),W-2*GUT);const l=i%2===0;add('p:'+p.id,l?GUT:W-GUT-PW,y,PW,NH);y+=NH+20;
+      GE.push({a:'grp',b:'p:'+p.id,at:`data-w="${esc(p.id)}"`,c:has(p)?'':'dim',side:l?'l':'r'})});
+    H=show?y+30:Math.max(ah,cyR+DS+NH/2+40)}
   else{
   if(show)for(const p of projects){PW=nodeW(p);let f=scat.get(p.id),pt=f&&toXY(f);
     if(!pt||!free(pt.x,pt.y)){let best=null,bd=-1;
@@ -624,7 +658,7 @@ function renderGraph(){
     add('p:'+p.id,pt.x,pt.y,PW,NH);GE.push({a:'grp',b:'p:'+p.id,at:`data-w="${esc(p.id)}"`,c:has(p)?'':'dim'})}}
   PW=250;if(!projects.length){add('ph',cx-PW/2,Y0,PW,NH);GE.push({a:'logo',b:'ph',at:'',c:''})}
   const can=$('#gcan'),svg=$('#wires');
-  can.style.width=W+'px';can.style.height=H+'px';svg.setAttribute('width',W);svg.setAttribute('height',H);svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  can.style.width=W+'px';can.style.height=H+'px';gMap.W=W;gMap.H=H;gMap.cx=cx;gMap.cy=cy;svg.setAttribute('width',W);svg.setAttribute('height',H);svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
   let h='',d=0;const P='<i class="pt l"></i><i class="pt r"></i><i class="pt t"></i><i class="pt b"></i>';
   const st=n=>`left:${n.x}px;top:${n.y}px;width:${n.w}px;height:${n.h}px;--d:${(d++)*28}ms`;
   roles.forEach(r=>{const n=GN['r:'+r],on=role===r;h+=`<button class="node n-fx${on?' on':''}" style="${st(n)}" data-k="${esc(n.k)}" data-role="${esc(r)}" aria-pressed="${on}">${P}<span class="tx">${esc(r)}</span></button>`});
@@ -643,10 +677,10 @@ function renderGraph(){
   for(const p of projects)(p.media||[]).slice(0,12).forEach(probe);
   clearInterval(cyc);activeP=null;insKey='';insDefault();
   
-  const gr=$('#graph');if(mob&&projects.length&&!gr.dataset.msc){gr.dataset.msc=gr.dataset.sc=1;const ry=GN.logo.y+LS/2;requestAnimationFrame(()=>{gr.scrollTop=Math.max(0,ry-gr.clientHeight/2)})}
+  const gr=$('#graph');mapApply();if(MAP&&projects.length&&!gr.dataset.msc){gr.dataset.msc=gr.dataset.sc=1;mapInit()}
   if(!gr.dataset.sc){gr.dataset.sc=1;requestAnimationFrame(()=>{gr.scrollLeft=Math.max(0,(W-gr.clientWidth)/2);gr.scrollTop=Math.max(0,cy-gr.clientHeight/2)})}
 }
-$('#gnodes').addEventListener('pointerdown',e=>{if(e.button>0)return;const el=e.target.closest('[data-k]');const n=el&&GN[el.dataset.k];if(!n)return;
+$('#gnodes').addEventListener('pointerdown',e=>{if(e.button>0||(e.pointerType==='touch'&&mapOn()))return;const el=e.target.closest('[data-k]');const n=el&&GN[el.dataset.k];if(!n)return;
   dragS={el,n,sx:e.clientX,sy:e.clientY,ox:n.x,oy:n.y,moved:false,id:e.pointerId}});
 addEventListener('pointermove',e=>{if(!dragS||e.pointerId!==dragS.id)return;const dx=e.clientX-dragS.sx,dy=e.clientY-dragS.sy;
   if(!dragS.moved){if(Math.hypot(dx,dy)<5)return;dragS.moved=true;dragS.el.style.zIndex=++zTop;try{dragS.el.setPointerCapture(e.pointerId)}catch(_){}document.body.classList.add('gdrag');hidePops()}
@@ -797,7 +831,7 @@ function activateRole(r){clearHot();activeP=null;const ids=new Set(projects.filt
 function deact(){clearHot();activeP=null;$('#glogo')?.classList.remove('hot');insDefault()}
 let lastNode=null;
 function toggleGrp(){grpOpen=!grpOpen;grpAnim=grpOpen;popUnfocus();dismissPops();lastNode=null;deact();renderGraph();
-  if(grpOpen&&innerWidth<700){const g=$('#ggrp');g&&requestAnimationFrame(()=>g.scrollIntoView({block:'start',behavior:reduce?'auto':'smooth'}))}}
+  if(mapOn())requestAnimationFrame(()=>{if(grpOpen){gMap.z=Math.max(mapFit(),Math.min(gMap.z,.55));mapApply()}mapCentre(gMap.cx,grpOpen?gMap.H/2:gMap.cy+40)})}
 function gOver(e){if(dragS?.moved||$('#pops').classList.contains('gallery')||$('#pops').classList.contains('root'))return;const n=e.target.closest('[data-p],[data-role],[data-inf],#glogo');if(!n)return;clearTimeout(rootT);if(n===lastNode&&$('#pops').querySelector('.pop:not(.out)'))return;lastNode=n;
   if(n.id==='glogo'){activateRoot(n);return}
   if(n.dataset.inf){if(lastNode===n)lastNode=null;return}
