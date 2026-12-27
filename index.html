@@ -72,7 +72,7 @@ body:not(.editing) .top .clock{grid-column:-2}
 .prow span{color:var(--dim);text-transform:uppercase;letter-spacing:.06em}.prow b{font-weight:400;color:var(--dim)}.prow a{color:var(--ink);text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere;text-align:right}
 #pops::before{content:'';position:fixed;inset:var(--ht,0px) 0 0 0;z-index:-1;background:color-mix(in srgb,var(--bg) 86%,transparent);opacity:0;transition:opacity .35s;pointer-events:none}
 #pops.gallery::before{opacity:1}
-#pops.gallery .pop{cursor:zoom-in}
+#pops.gallery .pop{cursor:zoom-in}#pops.gallery .pop.ginfo{cursor:default}.pop.ginfo .pbar{height:24px;padding:3px 8px;font-size:11px}.pop.ginfo .pbar i{transform:scale(.8);transform-origin:right center}.pop.ginfo .pbody{padding:7px 10px 8px;font-size:12px;line-height:1.4}.pop.ginfo .ihd{font-size:13px;margin:0}.pop.ginfo .imeta{font-size:10px;margin-bottom:5px}.pop.ginfo p{margin:0 0 5px}.pop.ginfo .ilab{display:none}.pop.ginfo ul{display:flex;flex-wrap:wrap;gap:0 14px;margin:0;padding:0}.pop.ginfo li{font-size:10px;line-height:1.5}
 #pops.gallery .pop:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 .pop.out{animation:popout .26s cubic-bezier(.5,0,.75,0) forwards;pointer-events:none}
 @keyframes popout{to{opacity:0;transform:scale(.78) translateY(10px)}}
@@ -796,7 +796,10 @@ function makePop(m,i,ar){const d=document.createElement('div');d.className='pop'
 /* gallery: clicking a node arranges all its media into a grid; hover pop-ups fly into place */
 function showGallery(p,node){if(!whenLoaded(p,node,()=>showGallery(p,node),1))return;const box=$('#pops');box._tok=null;if(box.classList.contains('root')){box.classList.remove('root','stack');box.textContent='';box.dataset.p='';setInf(null)}popUnfocus();clearTimeout(box._t);const ms=(p.media||[]).map((m,i)=>({m,i}));if(!ms.length)return;ms.forEach(x=>probe(x.m));
   if(box.dataset.p!==p.id)box.textContent='';[...box.children].forEach(d=>{if(d.classList.contains('out'))d.remove()});box.dataset.p=p.id;box.classList.add('gallery');box.style.setProperty('--ht',($('.top')?.getBoundingClientRect().bottom||0)+'px');
-  const vw=innerWidth,vh=innerHeight,BAR=30,GAP=16,X0=Math.max(16,vw*.05),AW=vw-2*X0,Y0=($(".top")?.getBoundingClientRect().bottom||70)+16,AH=vh-64-Y0,ars=ms.map(x=>AR.get(x.m.assetId)||1.5);
+  let vw=innerWidth,vh=innerHeight,BAR=30,GAP=16,X0=Math.max(16,vw*.05),AW=vw-2*X0,Y0=($(".top")?.getBoundingClientRect().bottom||70)+16,AH=vh-64-Y0,ars=ms.map(x=>AR.get(x.m.assetId)||1.5);
+  /* phones: the project's info.txt sits right under its media */
+  box.querySelectorAll('.ginfo').forEach(d=>d.remove());let ginf=null;
+  if(vw<700){ginf=infoPop(p,Math.round(AW));ginf.classList.add('ginfo');ginf.style.left=X0+'px';ginf.style.top=Y0+'px';ginf.style.zIndex=0;box.append(ginf);AH-=ginf.offsetHeight+GAP}
   const pack=h=>{const rows=[];let row=[],w=0;ms.forEach((x,k)=>{const iw=ars[k]*h;if(row.length&&w+GAP+iw>AW){rows.push({items:row,w});row=[];w=0}w+=(row.length?GAP:0)+iw;row.push(k)});if(row.length)rows.push({items:row,w});return rows};
   let lo=30,hi=AH-BAR,best=null;for(let t=0;t<24;t++){const h=(lo+hi)/2,rows=pack(h),tot=rows.length*(h+BAR)+(rows.length-1)*GAP;if(tot<=AH&&rows.every(r=>r.w<=AW)){best={h,rows};lo=h}else hi=h}
   if(!best)best={h:30,rows:pack(30)};const {h,rows}=best;
@@ -806,10 +809,11 @@ function showGallery(p,node){if(!whenLoaded(p,node,()=>showGallery(p,node),1))re
   {const sum=rows.reduce((a,r)=>a+r.h,0),room=AH-rows.length*BAR-(rows.length-1)*GAP;if(sum>room){const f=room/sum;rows.forEach(r=>r.h*=f)}}
   for(const r of rows)r.w=r.items.reduce((a,k)=>a+Math.round(ars[k]*r.h),0)+GAP*(r.items.length-1);
   const tot=rows.reduce((a,r)=>a+r.h+BAR,0)+(rows.length-1)*GAP;let y=Y0+Math.max(0,(AH-tot)/2);
-  const have=new Map([...box.children].map(d=>[+d.dataset.i,d])),nr=node?.getBoundingClientRect();let n=0;
+  const have=new Map([...box.children].filter(d=>!d.classList.contains('ginfo')).map(d=>[+d.dataset.i,d])),nr=node?.getBoundingClientRect();let n=0;
   for(const r of rows){let x=X0+(AW-r.w)/2;for(const k of r.items){const {m,i}=ms[k],w=Math.round(ars[k]*r.h);let d=have.get(i);have.delete(i);
     if(!d){d=makePop(m,i,ars[k]);const sx=nr?nr.left+nr.width/2-60:vw/2-60,sy=nr?nr.top:vh/2;d.style.cssText=`left:${sx}px;top:${sy}px;width:120px;animation-delay:${n*25}ms`;box.append(d);d.getBoundingClientRect()}
     d.tabIndex=0;d.classList.add('mv');Object.assign(d.style,{left:Math.round(x)+'px',top:Math.round(y)+'px',width:w+'px',zIndex:n++});x+=w+GAP}y+=r.h+BAR+GAP}
+  if(ginf)ginf.style.top=Math.round(y)+'px';
   have.forEach(d=>{d.classList.add('out');setTimeout(()=>d.remove(),320)});box.querySelector('.pop:not(.out)')?.focus({preventScroll:true})}
 
 function hidePops(){const box=$('#pops');if(infOpen)setInf(null);box.classList.remove('focus','gallery','root','stack');clearTimeout(rootT);const ds=[...box.children].filter(d=>!d.classList.contains('out'));if(!ds.length)return;
@@ -862,7 +866,7 @@ function popFocus(d){popUnfocus();const box=$('#pops'),el=d.querySelector('img,v
   d.classList.add('mv','big');box.classList.add('focus');
   Object.assign(d.style,{left:Math.round((innerWidth-w)/2)+'px',top:Math.round(top+Math.max(0,(innerHeight-top-24-h)/2))+'px',width:w+'px',zIndex:999});
   const v=d.querySelector('video');if(v)v.play().catch(()=>{})}
-$('#pops').addEventListener('click',e=>{const d=e.target.closest('.pop');if(!d||d.classList.contains('out')||!galleryOpen())return;e.stopPropagation();if(d.classList.contains('big'))popUnfocus();else popFocus(d)});
+$('#pops').addEventListener('click',e=>{const d=e.target.closest('.pop');if(!d||d.classList.contains('out')||d.classList.contains('ginfo')||!galleryOpen())return;e.stopPropagation();if(d.classList.contains('big'))popUnfocus();else popFocus(d)});
 $('#pops').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList.contains('pop')){e.preventDefault();e.target.click()}});
 $('#gnodes').addEventListener('click',e=>{if(performance.now()-dragT<350)return;if(e.target.closest('#ggrp')){toggleGrp();return}if(e.target.closest('#glogo'))return;const inf=e.target.closest('[data-inf]');if(inf){if(rootOpen()&&infOpen===inf.dataset.inf){lastNode=null;deact()}else{popUnfocus();lastNode=inf;activateInfo(inf.dataset.inf,inf)}return}const n=e.target.closest('[data-p],[data-role]');if(!n)return;
   if(n.dataset.role){role=role===n.dataset.role?'all':n.dataset.role;lastNode=null;renderFilters();renderIndex();return}
