@@ -83,7 +83,7 @@ body:not(.editing) .top .clock{grid-column:-2}
 .pbar{height:30px;box-sizing:border-box}
 @keyframes popin{from{opacity:0;transform:scale(.85)}}
 .gsz{position:relative;flex:none;margin:auto;overflow:hidden}.gsz>.gcan{margin:0;transform-origin:0 0}
-body.gmap .graph{touch-action:pan-x pan-y;overscroll-behavior:contain;max-height:none;height:100%}
+body.gmap #gnodes [data-k]{touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}body.gmap .graph{touch-action:pan-x pan-y;overscroll-behavior:contain;max-height:none;height:100%}
 body.gmap .hero{min-height:0;padding-left:0;padding-right:0;padding-bottom:0}.gzoom{position:fixed;z-index:30;right:max(3vw,16px);bottom:calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column;border:1px solid var(--ink);background:var(--bg);box-shadow:4px 4px 0 color-mix(in srgb,var(--ink) 22%,transparent)}
 .gzoom[hidden]{display:none}.gzoom button{width:44px;height:40px;border:0;background:none;color:var(--ink);font:500 18px "IBM Plex Mono",monospace;cursor:pointer}.gzoom button+button{border-top:1px solid var(--ink)}.gzoom button[data-z=fit]{font-size:11px;letter-spacing:.06em;text-transform:uppercase}
 .ghint{position:fixed;z-index:30;left:50%;bottom:calc(30px + env(safe-area-inset-bottom));transform:translateX(-50%);padding:7px 12px;background:var(--ink);color:var(--bg);font-size:11px;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;pointer-events:none;transition:opacity .5s}.ghint[hidden]{display:none}.ghint.off{opacity:0}
@@ -582,7 +582,7 @@ function mapInit(){const g=$('#graph');/* start zoomed so the root, About Us, Co
 $('#gzoom').addEventListener('click',e=>{const b=e.target.closest('[data-z]');if(!b)return;e.stopPropagation();const k=b.dataset.z;
   if(k==='fit'){gMap.z=mapFit();mapApply();mapCentre(gMap.W/2,gMap.H/2)}else mapZoom(Math.max(mapFit(),Math.min(1.6,gMap.z*(k==='in'?1.35:1/1.35))))});
 {let pin=null;const g=$('#graph'),dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
-  g.addEventListener('touchstart',e=>{if(!mapOn()||e.touches.length!==2)return;const r=g.getBoundingClientRect();pin={d:dist(e.touches),z:gMap.z,r}},{passive:true});
+  g.addEventListener('touchstart',e=>{if(!mapOn()||e.touches.length!==2)return;if(dragS){if(dragS.moved){dragS.n.x=dragS.ox;dragS.n.y=dragS.oy;dragS.el.style.left=dragS.ox+'px';dragS.el.style.top=dragS.oy+'px';for(const ed of GE)if(ed.a===dragS.n.k||ed.b===dragS.n.k)ed.el.setAttribute('d',route(GN[ed.a],GN[ed.b],ed.side));document.body.classList.remove('gdrag')}dragS=null}const r=g.getBoundingClientRect();pin={d:dist(e.touches),z:gMap.z,r}},{passive:true});
   g.addEventListener('touchmove',e=>{if(!pin||e.touches.length!==2)return;e.preventDefault();const t=e.touches,px=(t[0].clientX+t[1].clientX)/2-pin.r.left,py=(t[0].clientY+t[1].clientY)/2-pin.r.top;
     mapZoom(Math.max(mapFit(),Math.min(1.6,pin.z*dist(t)/pin.d)),px,py)},{passive:false});
   const end=e=>{if(e.touches.length<2)pin=null};g.addEventListener('touchend',end);g.addEventListener('touchcancel',end)}
@@ -680,9 +680,9 @@ function renderGraph(){
   const gr=$('#graph');mapApply();if(MAP&&projects.length&&!gr.dataset.msc){gr.dataset.msc=gr.dataset.sc=1;mapInit()}
   if(!gr.dataset.sc){gr.dataset.sc=1;requestAnimationFrame(()=>{gr.scrollLeft=Math.max(0,(W-gr.clientWidth)/2);gr.scrollTop=Math.max(0,cy-gr.clientHeight/2)})}
 }
-$('#gnodes').addEventListener('pointerdown',e=>{if(e.button>0||(e.pointerType==='touch'&&mapOn()))return;const el=e.target.closest('[data-k]');const n=el&&GN[el.dataset.k];if(!n)return;
+$('#gnodes').addEventListener('pointerdown',e=>{if(e.button>0)return;const el=e.target.closest('[data-k]');const n=el&&GN[el.dataset.k];if(!n)return;
   dragS={el,n,sx:e.clientX,sy:e.clientY,ox:n.x,oy:n.y,moved:false,id:e.pointerId}});
-addEventListener('pointermove',e=>{if(!dragS||e.pointerId!==dragS.id)return;const dx=e.clientX-dragS.sx,dy=e.clientY-dragS.sy;
+addEventListener('pointermove',e=>{if(!dragS||e.pointerId!==dragS.id)return;const dx=(e.clientX-dragS.sx)/(gMap.z||1),dy=(e.clientY-dragS.sy)/(gMap.z||1);
   if(!dragS.moved){if(Math.hypot(dx,dy)<5)return;dragS.moved=true;dragS.el.style.zIndex=++zTop;try{dragS.el.setPointerCapture(e.pointerId)}catch(_){}document.body.classList.add('gdrag');hidePops()}
   const c=$('#gcan'),n=dragS.n;n.x=Math.max(0,Math.min(c.offsetWidth-n.w,dragS.ox+dx));n.y=Math.max(0,Math.min(c.offsetHeight-n.h,dragS.oy+dy));
   dragS.el.style.left=n.x+'px';dragS.el.style.top=n.y+'px';
