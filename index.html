@@ -768,7 +768,7 @@ function showRootPops(node,k){const box=$('#pops');clearTimeout(box._t);box.text
   if(k==='about')items.push(txtPop('about.txt',b=>{const p=document.createElement('p');p.textContent=DEF_ABOUT()||'PXLBOX is a team of visual collaborators based in Atlanta, Georgia.';b.append(p)},Math.min(sm?vw*.86:360,vw-24)));
   if(k==='about')items.push(txtPop('services.txt',b=>{const u=document.createElement('ul');for(const t of ['Screens programming','Notch','Media servers','Visual design','Creative direction','Equipment rental']){const li=document.createElement('li');li.textContent=t;u.append(li)}b.append(u)},Math.min(220,vw-24)));
   if(k==='contact')items.push(txtPop('socials.txt',b=>{const L=socialLinks();if(L.length)rows(b,L);else rows(b,[['Instagram',soon]])},Math.min(260,vw-24)));
-  if(k==='contact')items.unshift(txtPop('contact.txt',b=>rows(b,[['Email',site.email||soon,site.email&&'mailto:'+site.email],['Phone',site.phone||soon,site.phone&&'tel:'+site.phone.replace(/[^\d+]/g,'')],['Studio',loc]]),Math.min(270,vw-24)));
+  if(k==='contact')items.unshift(txtPop('contact.txt',b=>rows(b,[['Email',site.email||soon,site.email&&'mailto:'+site.email],...(site.phone?[['Phone',site.phone,'tel:'+site.phone.replace(/[^\d+]/g,'')]]:[]),['Studio',loc]]),Math.min(270,vw-24)));
   /* measure, then place without overlaps (shrinking text width / photo if needed) */
   for(const d of items){d.style.cssText+=';left:-9999px;top:0;visibility:hidden';box.append(d)}
   /* held pops keep clear of the graph: all visible nodes first, then just the top row, then only the clicked node */
@@ -989,7 +989,7 @@ function renderSite(){
   if(site.about){const p=$('#aboutText');p.textContent='';const m=document.createElement('mark');m.textContent='PXLBOX';p.append(m,' '+site.about)}
   const loc=site.location||'Atlanta, Georgia';$('#cloc').textContent=loc;
   const ig=(site.instagram||'').replace(/^@/,'');
-  const rows=[['Email',site.email,site.email&&'mailto:'+site.email],['Phone',site.phone,site.phone&&'tel:'+site.phone.replace(/[^\d+]/g,'')],['Instagram',ig&&'@'+ig,ig&&'https://www.instagram.com/'+encodeURIComponent(ig)+'/'],['Studio',loc]];
+  const rows=[['Email',site.email,site.email&&'mailto:'+site.email],...(site.phone?[['Phone',site.phone,'tel:'+site.phone.replace(/[^\d+]/g,'')]]:[]),['Instagram',ig&&'@'+ig,ig&&'https://www.instagram.com/'+encodeURIComponent(ig)+'/'],['Studio',loc]];
   const c=$('#cgrid');c.textContent='';
   for(const [k,v,href] of rows){const d=document.createElement('div');const s=document.createElement('span');s.textContent=k;d.append(s);
     const a=document.createElement(href?'a':'b');a.textContent=v||(canEdit?'Add in Manage':'Coming soon');if(!v)a.style.color='var(--dim)';if(href)a.href=href;d.append(a);c.append(d)}
